@@ -1,5 +1,10 @@
 # Dataset downloads (NASA C-MAPSS, ~10 MB of text) — fetch per README.
-data/
+data/*
+# ...except the six C-MAPSS files the pipeline reads, committed because the
+# NASA S3 mirror in scripts/fetch_data.py now returns 403 (see data/SOURCE.md).
+!data/*_FD001.txt
+!data/*_FD002.txt
+!data/SOURCE.md
 # Trained model artifacts — regenerate with scripts/train.py.
 models/
 # Python / tooling
