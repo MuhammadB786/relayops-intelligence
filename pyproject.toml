@@ -1,0 +1,9 @@
+# Vercel deployment config (FastAPI on Vercel Functions).
+# Dependencies still come from requirements.txt.
+[tool.vercel]
+entrypoint = "api.main:app"
+
+[tool.vercel.scripts]
+# Same build as render.yaml: download C-MAPSS, then train the artifact
+# bundle into models/ so it ships inside the function bundle.
+build = "python scripts/fetch_data.py && python scripts/train_service.py"
