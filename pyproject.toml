@@ -1,5 +1,21 @@
 # Vercel deployment config (FastAPI on Vercel Functions).
-# Dependencies still come from requirements.txt.
+# When a pyproject.toml exists Vercel installs from it, not requirements.txt,
+# so the service's runtime dependencies are listed here with the same pins
+# (no pytest/matplotlib: the deployed function only trains and serves).
+[project]
+name = "relayops-intelligence"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.165.0",
+    "joblib==1.6.0",
+    "numpy==2.5.5",
+    "pandas==3.1.1",
+    "pydantic==2.14.4",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1",
+]
+
 [tool.vercel]
 entrypoint = "api.main:app"
 
