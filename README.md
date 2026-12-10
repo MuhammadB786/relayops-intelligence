@@ -12,6 +12,12 @@ over an API. This repository is deliberately separate from the RelayOps
 web app: the model pipeline is a portfolio-grade, independently
 deployable artifact, and integration is API-only.
 
+**Live API:** https://relayops-ml.vercel.app (interactive docs at
+[`/docs`](https://relayops-ml.vercel.app/docs), health at
+[`/healthz`](https://relayops-ml.vercel.app/healthz)). It runs on
+Vercel's free tier and powers the live "score an engine" demo on the
+[RelayOps website](https://relayops-site-psi.vercel.app).
+
 **Status: Milestones 1–6 complete.** M1 — data pipeline, baseline RUL
 model, evaluation against published baselines. M2 — anomaly detection,
 a composite health index, a costed alert-threshold decision, and a
@@ -20,12 +26,12 @@ service serving the trained components from a checksummed artifact
 bundle. M4 — a data-derived sensor simulator, a live scoring demo, and
 PSI drift monitoring with an evaluated retraining trigger. M5 — this
 case study. M6 — FD002 regime (per-operating-condition) models: a
-second documented negative result. Deployment is prepared but not yet
-performed: both free routes were attempted in November 2026 and are
-gated by the hosts — Render requires a credit card for identity
-verification before creating any service on a new account, and
-Hugging Face now requires a PRO subscription for Docker Spaces
-(packages ready in `render.yaml` and `deploy/hf/`). The RelayOps-side
+second documented negative result. The API is deployed on Vercel's
+free tier at https://relayops-ml.vercel.app (December 2026; see
+[Deploying](#deploying)). The Render and Hugging Face routes tried in
+November 2026 were gated by the hosts (Render wants a credit card,
+Docker Spaces need HF PRO); their packages stay in `render.yaml` and
+`deploy/hf/`. The RelayOps-side
 integration (predictions
 table, worker route, UI) is **not built yet** — it is a separate change
 gated on the RelayOps app's own Cloudflare deployment. Nothing below
@@ -81,7 +87,7 @@ tested (M3); the RelayOps side is pending, per the status note above.
 ```mermaid
 flowchart LR
     subgraph Data["Data"]
-        NASA["C-MAPSS FD001 / FD002<br/>data/ (gitignored)"]
+        NASA["C-MAPSS FD001 / FD002<br/>data/ (committed)"]
         SIM["Sensor simulator<br/>src/simulator.py"]
     end
     subgraph Pipeline["Offline pipeline"]
@@ -284,8 +290,11 @@ last observed cycle (`RUL_FD001.txt`).
 
 Source used: the official NASA distribution mirrored by the PHM Society
 data repository (`phm-datasets.s3.amazonaws.com/NASA/6. Turbofan Engine
-Degradation Simulation Data Set.zip`). The raw text files live in `data/`
-(gitignored, ~9 MB). M2 additionally uses FD002 from the same
+Degradation Simulation Data Set.zip`). That S3 mirror began returning
+HTTP 403 in December 2026, so the raw text files (~9 MB) are now
+committed in `data/`, copied from a GitHub mirror and verified by
+checksum and by reproducing `results/metrics.json` exactly; see
+[`data/SOURCE.md`](data/SOURCE.md). M2 additionally uses FD002 from the same
 distribution (260 run-to-failure training engines, 259 test engines, six
 operating conditions, one fault mode).
 
@@ -920,8 +929,34 @@ end-to-end run).
 
 ## Deploying
 
-Deployment is prepared but not yet performed. `render.yaml` at the
-repo root is a Render Blueprint for a free-plan Python web service:
+### Vercel (live)
+
+The service is live at **https://relayops-ml.vercel.app** on Vercel's
+free (Hobby) tier, deployed from `main`:
+
+- `pyproject.toml` declares `[tool.vercel] entrypoint = "api.main:app"`,
+  so Vercel serves the FastAPI app as a Python function. Vercel installs
+  the dependencies listed in `pyproject.toml` (it ignores
+  `requirements.txt` when a `pyproject.toml` exists).
+- The build script (`[tool.vercel.scripts] build`) runs
+  `scripts/fetch_data.py` (a no-op, since `data/` is committed) and then
+  `scripts/train_service.py`, so the artifact bundle is trained at build
+  time and ships inside the function. The service refuses to start if
+  the bundle is missing or stale.
+- `RELAYOPS_ML_API_KEY` is not set, so the scoring endpoints are an
+  open demo. Set it in the Vercel project's environment variables to
+  require the `X-API-Key` header. `/healthz` stays open either way.
+- No CORS middleware is configured. Browser clients on other origins
+  should go through a same-origin proxy; the RelayOps website uses a
+  Vercel rewrite from `/api/ml/*` to this service.
+- Free-tier caveat: the first request after an idle period is slower,
+  because the function has to cold-start and load the bundle.
+
+### Render (alternative)
+
+`render.yaml` at the repo root is a Render Blueprint for a free-plan
+Python web service (not used, because Render now asks new accounts for
+a credit card):
 
 1. In Render: **New → Blueprint**, connect this repository — Render
    reads `render.yaml` and proposes the `relayops-ml` service.
